@@ -1,0 +1,291 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Ember & Crust</title>
+<meta name="claude:search" content="A wood-fired pizza restaurant website with a signature menu and a custom pizza builder for dine-in, pickup or delivery orders. Orders appear as tickets on a chef kitchen display (KDS) that moves them from queued to oven to ready. Dark industrial look with flame glow.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&display=swap">
+<style>
+/* Layout: sticky bar, then Order view (hero, menu, builder) or Chef view (ticket rail) */
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+body { background:#121212; color:#f5f5f5; font:15px/1.6 Inter, system-ui, sans-serif; }
+h1,h2,h3,.brand,.tid { font-family: Anton, Impact, 'Arial Narrow', sans-serif; font-weight:400; text-transform:uppercase; letter-spacing:.02em; line-height:1.1; margin:0; }
+h2 { font-size:clamp(28px,5vw,42px); }
+p { margin:0; }
+.wrap { max-width:1080px; margin:0 auto; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); }
+header { position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:#1e1e1e; border-bottom:2px solid #d84315; }
+body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px); background:#1e1e1e; z-index:30; }
+header .wrap { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; padding-block:10px; }
+.brand { font-size:22px; } .brand span { color:#ff5722; }
+nav { display:flex; gap:6px; }
+.tab { background:none; border:1px solid #444; color:#f5f5f5; padding:7px 14px; font:600 13px Inter,sans-serif; cursor:pointer; }
+.tab[aria-pressed="true"] { background:#ff5722; border-color:#ff5722; color:#121212; }
+.badge { display:inline-block; min-width:20px; margin-left:6px; padding:0 5px; background:#ffab40; color:#121212; border-radius:10px; font-size:12px; }
+.btn { border:0; cursor:pointer; padding:13px 24px; font:700 14px Inter,sans-serif; text-transform:uppercase; letter-spacing:.06em; color:#121212; background:linear-gradient(90deg,#ff5722,#ffab40); animation:glow 2.4s ease-in-out infinite; }
+.btn:hover { filter:brightness(1.12); }
+.ghost { background:none; color:#ffab40; border:1px solid #ffab40; padding:7px 12px; font:600 12px Inter,sans-serif; cursor:pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:3px solid #ffab40; outline-offset:2px; }
+@keyframes glow { 0%,100% { box-shadow:0 0 8px rgba(255,87,34,.45); } 50% { box-shadow:0 0 22px rgba(255,171,64,.8); } }
+@keyframes rise { from { transform:translateY(0); opacity:.9; } to { transform:translateY(-260px); opacity:0; } }
+.hero { position:relative; overflow:hidden; padding-block:80px 90px; background:radial-gradient(ellipse 90% 70% at 50% 115%, #d84315 0%, rgba(216,67,21,.3) 40%, transparent 70%), repeating-linear-gradient(90deg,#141414 0 78px,#1a1a1a 78px 80px); }
+.hero h1 { font-size:clamp(52px,12vw,124px); text-shadow:0 0 30px rgba(255,87,34,.55); }
+.hero h1 span { color:#ff5722; }
+.hero p { max-width:46ch; margin:16px 0 28px; font-size:17px; }
+.hero .wrap { position:relative; z-index:1; }
+.spark { position:absolute; bottom:0; width:4px; height:4px; border-radius:50%; background:#ffab40; box-shadow:0 0 8px #ff5722; animation:rise 4s linear infinite; }
+section.block { padding-block:56px; }
+.menu { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-top:24px; }
+.card { display:flex; flex-direction:column; gap:10px; background:#1e1e1e; border-top:4px solid #d84315; padding:18px; min-width:0; }
+.card h3 { font-size:22px; } .card p { color:#c9c4c0; flex:1; }
+.price { color:#ffab40; font-weight:700; font-size:18px; }
+.order-grid { display:grid; grid-template-columns:2fr 1fr; gap:20px; margin-top:24px; align-items:start; }
+form { display:grid; gap:18px; min-width:0; }
+fieldset { border:1px solid #3a3a3a; background:#1e1e1e; margin:0; padding:16px; min-width:0; }
+legend { font:700 13px Inter,sans-serif; color:#ffab40; text-transform:uppercase; letter-spacing:.08em; padding:0 6px; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; }
+.chip input { position:absolute; opacity:0; }
+.chip span { display:block; border:1px solid #4a4a4a; padding:8px 13px; cursor:pointer; }
+.chip input:checked + span { border-color:#ff5722; background:#3a1a10; box-shadow:0 0 10px rgba(255,87,34,.5); }
+.chip input:focus-visible + span { outline:3px solid #ffab40; }
+label.field { display:grid; gap:5px; font-weight:600; margin-top:12px; }
+label.field:first-of-type { margin-top:0; }
+input[type=text], select, textarea { width:100%; background:#121212; color:#f5f5f5; border:1px solid #4a4a4a; padding:11px; font:15px Inter,sans-serif; }
+textarea { resize:vertical; min-height:80px; }
+.hint { font-size:13px; color:#aaa4a0; }
+.summary { position:sticky; top:90px; background:#1e1e1e; padding:18px; border:1px solid #ff5722; animation:glow 3s ease-in-out infinite; min-width:0; overflow-wrap:anywhere; }
+.total { font-size:34px; color:#ffab40; font-family:Anton,Impact,sans-serif; }
+.summary .btn { width:100%; margin-top:12px; }
+.msg { margin-top:12px; font-weight:600; color:#ffab40; }
+.kds { padding-block:40px 70px; min-height:70vh; }
+.stats { display:flex; flex-wrap:wrap; gap:10px; margin:16px 0 22px; }
+.stats div { background:#1e1e1e; padding:8px 16px; } .stats b { color:#ffab40; font-size:20px; margin-right:6px; }
+.rail { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:16px; }
+.ticket { background:#1e1e1e; border-top:6px solid #8a8582; padding:16px; display:flex; flex-direction:column; gap:8px; min-width:0; overflow-wrap:anywhere; }
+.ticket.s1 { border-color:#ff5722; animation:glow 1.8s ease-in-out infinite; }
+.ticket.s2 { border-color:#66bb6a; }
+.row { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+.tid { font-size:24px; }
+.status { font-size:12px; font-weight:700; padding:3px 9px; text-transform:uppercase; background:#3a3a3a; }
+.s1 .status { background:#ff5722; color:#121212; } .s2 .status { background:#66bb6a; color:#121212; }
+.note { background:#ffab40; color:#121212; padding:9px 11px; font-weight:700; white-space:pre-wrap; }
+.actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; padding-top:8px; }
+.actions .btn { padding:8px 14px; font-size:12px; animation:none; }
+.empty { border:2px dashed #444; padding:40px 16px; text-align:center; color:#aaa4a0; grid-column:1/-1; }
+footer { border-top:1px solid #333; padding-block:24px; color:#aaa4a0; font-size:13px; }
+@media (max-width:900px) { .menu { grid-template-columns:repeat(2,1fr); } .order-grid { grid-template-columns:1fr; } .summary { position:static; } }
+@media (max-width:520px) { .menu { grid-template-columns:1fr; } }
+@media (prefers-reduced-motion:reduce) { * { animation:none !important; } html { scroll-behavior:auto; } .spark { display:none; } }
+</style>
+
+<header><div class="wrap">
+  <div class="brand">Ember <span>&amp;</span> Crust</div>
+  <nav aria-label="View">
+    <button class="tab" id="tabOrder" type="button" aria-pressed="true">Order</button>
+    <button class="tab" id="tabChef" type="button" aria-pressed="false">Chef View<span class="badge" id="badge">0</span></button>
+  </nav>
+</div></header>
+
+<main id="orderView">
+  <div class="hero" id="hero"><div class="wrap">
+    <h1>Born in<br><span>the fire.</span></h1>
+    <p>Slow-fermented dough, blistered over oak at 450&deg;C. Ninety seconds in the oven, two days in the making.</p>
+    <button class="btn" type="button" id="cta">Fire Up an Order</button>
+  </div></div>
+
+  <section class="block wrap">
+    <h2>Signature pizzas</h2>
+    <div class="menu" id="menu"></div>
+  </section>
+
+  <section class="block wrap" id="builder">
+    <h2>Build your order</h2>
+    <div class="order-grid">
+      <form id="form" novalidate>
+        <fieldset><legend>Base pizza</legend>
+          <label class="field">Choose a signature or build your own<select id="base"></select></label>
+          <p class="hint" id="baseHint"></p>
+        </fieldset>
+        <fieldset><legend>Crust</legend><div class="chips" id="crust"></div></fieldset>
+        <fieldset><legend>Sauce</legend><div class="chips" id="sauce"></div></fieldset>
+        <fieldset><legend>Cheese</legend><div class="chips" id="cheese"></div></fieldset>
+        <fieldset><legend>Toppings</legend><div class="chips" id="toppings"></div></fieldset>
+        <fieldset><legend>Your details</legend>
+          <label class="field">Name<input type="text" id="name" maxlength="40" autocomplete="name"></label>
+          <div class="chips" id="type" style="margin-top:12px"></div>
+          <label class="field" id="whereLabel"><span id="whereText">Table number</span><input type="text" id="where" maxlength="120"></label>
+          <label class="field">Special instructions for the chef<textarea id="notes" maxlength="300" placeholder="Extra crispy, light sauce, allergies..."></textarea></label>
+          <p class="hint">Severe allergy? Please also tell our staff directly.</p>
+        </fieldset>
+      </form>
+      <aside class="summary">
+        <h3>Your pizza</h3>
+        <p id="sumText"></p>
+        <label class="field">Quantity<select id="qty"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <div class="total" id="total"></div>
+        <button class="btn" type="submit" form="form">Send to Chef</button>
+        <p class="msg" id="msg" role="status"></p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<main id="chefView" class="wrap kds" hidden>
+  <h2>Kitchen display</h2>
+  <div class="stats" id="stats"></div>
+  <div class="rail" id="rail"></div>
+</main>
+
+<footer><div class="wrap">Ember &amp; Crust. Wood-fired daily. Orders in this demo are saved in this browser only.</div></footer>
+
+<script>
+(function(){
+var $ = function(id){ return document.getElementById(id); };
+var PIZZAS = [
+ {n:'Margherita Brace', p:12, d:'San Marzano tomato, fresh mozzarella, basil and olive oil.', sauce:'San Marzano', cheese:'Fresh mozzarella', top:['Basil']},
+ {n:'Inferno Pepperoni', p:15, d:'Cupped pepperoni, chilli and hot honey over tomato.', sauce:'San Marzano', cheese:'Fresh mozzarella', top:['Pepperoni','Chilli','Hot honey']},
+ {n:'Smokehouse Chicken', p:16, d:'Smoked chicken, red onion and peppers on smoky BBQ sauce.', sauce:'Smoky BBQ', cheese:'Smoked provolone', top:['Smoked chicken','Red onion','Peppers']},
+ {n:'Forest Fire', p:15, d:'Roasted mushrooms, garlic and rocket on white garlic cream.', sauce:'Garlic cream', cheese:'Fresh mozzarella', top:['Mushrooms','Roast garlic','Rocket']}
+];
+var CUSTOM = 9;
+var CRUST = {'Classic Neapolitan':0,'Thin and crispy':0,'Thick sourdough':2,'Gluten-free base':3};
+var SAUCE = {'San Marzano':0,'Garlic cream':0,'Smoky BBQ':0,'No sauce':0};
+var CHEESE = {'Fresh mozzarella':0,'Smoked provolone':1,'Vegan mozzarella':2,'No cheese':0};
+var TOPS = {'Pepperoni':2,'Smoked chicken':2.5,'Mushrooms':1.5,'Red onion':1,'Peppers':1,'Olives':1,'Roast garlic':1,'Chilli':1,'Basil':.5,'Rocket':1,'Hot honey':1};
+var TYPES = {'Dine-in':0,'Pickup':0,'Delivery':3};
+var STATUS = ['Queued','In the Oven','Ready'];
+var KEY = 'emberCrustOrders';
+
+function esc(s){ return String(s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function money(n){ return '$' + n.toFixed(2); }
+
+/* storage, with an in-memory fallback if the browser blocks it */
+var memory = {next:101, orders:[]}, canSave = true;
+function load(){
+  if (!canSave) return memory;
+  try {
+    var d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Array.isArray(d.orders)) memory = d; else memory = {next:memory.next, orders:[]};
+  } catch(e) { canSave = false; }
+  return memory;
+}
+function save(d){
+  memory = d;
+  try { localStorage.setItem(KEY, JSON.stringify(d)); } catch(e) { canSave = false; }
+}
+
+function chips(id, obj, name, type){
+  $(id).innerHTML = Object.keys(obj).map(function(k, i){
+    var extra = obj[k] ? ' +' + money(obj[k]) : '';
+    return '<label class="chip"><input type="' + type + '" name="' + name + '" id="' + name + i + '" value="' + k + '"' + (type==='radio' && i===0 ? ' checked' : '') + '><span>' + k + extra + '</span></label>';
+  }).join('');
+}
+chips('crust',CRUST,'crust','radio'); chips('sauce',SAUCE,'sauce','radio'); chips('cheese',CHEESE,'cheese','radio'); chips('toppings',TOPS,'top','checkbox'); chips('type',TYPES,'type','radio');
+
+$('menu').innerHTML = PIZZAS.map(function(p,i){
+  return '<article class="card"><h3>' + p.n + '</h3><p>' + p.d + '</p><div class="row"><span class="price">' + money(p.p) + '</span><button type="button" class="ghost" data-pick="' + i + '">Order this</button></div></article>';
+}).join('');
+$('base').innerHTML = PIZZAS.map(function(p,i){ return '<option value="' + i + '">' + p.n + ' (' + money(p.p) + ')</option>'; }).join('') + '<option value="own">Build your own (from ' + money(CUSTOM) + ')</option>';
+
+function picked(name){ return Array.prototype.map.call(document.querySelectorAll('input[name="' + name + '"]:checked'), function(i){ return i.value; }); }
+function setRadio(name, val){ document.querySelectorAll('input[name="' + name + '"]').forEach(function(i){ i.checked = i.value === val; }); }
+
+function applyBase(){
+  var p = PIZZAS[$('base').value];
+  setRadio('sauce', p ? p.sauce : 'San Marzano');
+  setRadio('cheese', p ? p.cheese : 'Fresh mozzarella');
+  document.querySelectorAll('input[name="top"]').forEach(function(i){ i.checked = !!p && p.top.indexOf(i.value) > -1; });
+  $('baseHint').textContent = p ? 'Its toppings are included. Adding more costs extra.' : 'Pick any sauce, cheese and toppings.';
+  update();
+}
+function current(){
+  var p = PIZZAS[$('base').value];
+  var crust = picked('crust')[0], sauce = picked('sauce')[0], cheese = picked('cheese')[0], tops = picked('top'), type = picked('type')[0];
+  var each = p ? p.p : CUSTOM;
+  each += CRUST[crust] + SAUCE[sauce];
+  each += p && cheese === p.cheese ? 0 : CHEESE[cheese];
+  tops.forEach(function(t){ if (!p || p.top.indexOf(t) < 0) each += TOPS[t]; });
+  var qty = Number($('qty').value);
+  return {pizza: p ? p.n : 'Build your own', crust:crust, sauce:sauce, cheese:cheese, tops:tops, type:type, qty:qty, total: each*qty + TYPES[type]};
+}
+function update(){
+  var o = current();
+  $('sumText').innerHTML = '<b>' + o.pizza + '</b><br>' + [o.crust,o.sauce,o.cheese].join(', ') + '<br>' + (o.tops.join(', ') || 'No toppings') + (TYPES[o.type] ? '<br>Delivery fee ' + money(TYPES[o.type]) : '');
+  $('total').textContent = money(o.total);
+  $('whereText').textContent = o.type === 'Delivery' ? 'Delivery address and phone number' : 'Table number';
+  $('whereLabel').hidden = o.type === 'Pickup';
+}
+
+function render(){
+  var d = load();
+  var active = d.orders.length;
+  $('badge').textContent = active;
+  $('stats').innerHTML = STATUS.map(function(s,i){
+    return '<div><b>' + d.orders.filter(function(o){ return o.status===i; }).length + '</b>' + s + '</div>';
+  }).join('');
+  $('rail').innerHTML = active ? d.orders.map(function(o){
+    var place = o.type === 'Dine-in' ? 'Table ' + o.where : o.type === 'Delivery' ? 'Delivery: ' + o.where : 'Pickup';
+    var next = o.status === 0 ? 'Put in oven' : o.status === 1 ? 'Mark ready' : '';
+    return '<article class="ticket s' + o.status + '">' +
+      '<div class="row"><span class="tid">' + esc(o.id) + '</span><span class="status">' + STATUS[o.status] + '</span></div>' +
+      '<div class="row"><b>' + esc(o.name) + '</b><span class="hint">' + esc(o.time) + '</span></div>' +
+      '<div>' + esc(place) + '</div>' +
+      '<div><b>' + o.qty + ' &times; ' + esc(o.pizza) + '</b><br>' + esc([o.crust,o.sauce,o.cheese].join(', ')) + '<br>' + esc(o.tops.join(', ') || 'No toppings') + '</div>' +
+      (o.notes ? '<div class="note">Chef\'s note: ' + esc(o.notes) + '</div>' : '') +
+      '<div class="actions">' + (next ? '<button type="button" class="btn" data-next="' + esc(o.id) + '">' + next + '</button>' : '') +
+      '<button type="button" class="ghost" data-done="' + esc(o.id) + '">' + (o.status===2 ? 'Complete and clear' : 'Clear ticket') + '</button></div></article>';
+  }).join('') : '<div class="empty">No open tickets. Orders sent to the chef appear here.</div>';
+}
+
+function show(chef){
+  $('orderView').hidden = chef; $('chefView').hidden = !chef;
+  $('tabChef').setAttribute('aria-pressed', chef); $('tabOrder').setAttribute('aria-pressed', !chef);
+  window.scrollTo(0,0);
+}
+$('tabOrder').onclick = function(){ show(false); };
+$('tabChef').onclick = function(){ render(); show(true); };
+$('cta').onclick = function(){ $('builder').scrollIntoView({behavior:'smooth'}); };
+$('menu').onclick = function(e){
+  var i = e.target.getAttribute('data-pick');
+  if (i === null) return;
+  $('base').value = i; applyBase(); $('builder').scrollIntoView({behavior:'smooth'});
+};
+$('base').onchange = applyBase;
+$('form').addEventListener('change', update);
+$('qty').onchange = update;
+
+$('form').addEventListener('submit', function(e){
+  e.preventDefault();
+  var o = current(), name = $('name').value.trim(), where = $('where').value.trim();
+  function fail(text, el){ $('msg').textContent = text; el.focus(); }
+  if (!name) return fail('Add your name so the chef knows whose order it is.', $('name'));
+  if (o.type !== 'Pickup' && !where) return fail(o.type === 'Delivery' ? 'Add your delivery address and phone number.' : 'Add your table number.', $('where'));
+  var d = load();
+  o.id = 'EC-' + d.next; d.next += 1;
+  o.name = name; o.where = o.type === 'Pickup' ? '' : where; o.notes = $('notes').value.trim(); o.status = 0;
+  o.time = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  d.orders.push(o); save(d);
+  $('notes').value = ''; $('qty').value = '1'; $('base').value = '0'; setRadio('crust','Classic Neapolitan'); applyBase();
+  render();
+  $('msg').textContent = o.id + ' sent to the chef. Open Chef View to track it.' + (canSave ? '' : ' This browser is blocking storage, so it will be lost on refresh.');
+});
+
+$('rail').onclick = function(e){
+  var next = e.target.getAttribute('data-next'), done = e.target.getAttribute('data-done');
+  if (!next && !done) return;
+  var d = load();
+  if (done) d.orders = d.orders.filter(function(o){ return o.id !== done; });
+  else d.orders.forEach(function(o){ if (o.id === next && o.status < 2) o.status += 1; });
+  save(d); render();
+};
+window.addEventListener('storage', function(e){ if (e.key === KEY || e.key === null) render(); });
+
+for (var i=0;i<18;i++){
+  var s = document.createElement('span'); s.className = 'spark';
+  s.style.left = (i*5.6 + 2) + '%'; s.style.animationDelay = (i*0.73 % 4) + 's';
+  $('hero').appendChild(s);
+}
+applyBase(); render();
+})();
+</script>
+
+</body></html>
